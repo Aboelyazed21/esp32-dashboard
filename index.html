@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>لوحة متابعة البيئة</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%230a0f1c'/%3E%3Cpath d='M16 24V15' stroke='%2335d6a0' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M16 15c0-4 3-7 7-7 0 4-3 7-7 7z' fill='%2335d6a0'/%3E%3Cpath d='M16 18c0-3.4-2.6-6-6-6 0 3.4 2.6 6 6 6z' fill='%234db8ff'/%3E%3C/svg%3E">
 <style>
 :root{
   --bg:#0a0f1c; --bg2:#101a2e; --card:rgba(255,255,255,.055); --stroke:rgba(255,255,255,.10);
@@ -44,7 +45,7 @@ h1{font-size:20px;margin:0;letter-spacing:.2px}
 .card.h::after{background:var(--hum);box-shadow:0 0 18px var(--glowH)}
 .card.s::after{background:var(--soil);box-shadow:0 0 18px var(--glowS)}
 .card .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.ico{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.06);border:1px solid var(--stroke)}
+.ico{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:rgba(255,255,255,.07);border:1px solid var(--stroke);box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
 .label{font-size:13px;color:var(--dim)}
 .val{font-size:34px;font-weight:700;margin-top:12px;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
 .val small{font-size:15px;font-weight:600;color:var(--dim);margin-inline-start:3px}
@@ -97,19 +98,28 @@ tbody tr:last-child td{border-bottom:0}
   <section class="cards">
     <div class="card t">
       <div class="top"><span class="label">درجة الحرارة</span>
-        <span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ff9d4d" stroke-width="2" stroke-linecap="round"><path d="M14 14V5a2 2 0 1 0-4 0v9a4 4 0 1 0 4 0z"/></svg></span></div>
+        <span class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+        <path d="M12 3.5a2.2 2.2 0 0 1 2.2 2.2v7.1a4.6 4.6 0 1 1-4.4 0V5.7A2.2 2.2 0 0 1 12 3.5z" fill="#ff9d4d" fill-opacity=".18" stroke="#ff9d4d" stroke-width="1.7"/>
+        <circle cx="12" cy="17.2" r="2.5" fill="#ff9d4d"/>
+        <path d="M12 8.4v6.2" stroke="#ff9d4d" stroke-width="1.7" stroke-linecap="round"/></svg></span></div>
       <div class="val" id="vT">—<small>°C</small></div>
       <div class="hint" id="hT">&nbsp;</div>
     </div>
     <div class="card h">
       <div class="top"><span class="label">رطوبة الهواء</span>
-        <span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4db8ff" stroke-width="2" stroke-linecap="round"><path d="M12 3s6 6.5 6 10.5a6 6 0 0 1-12 0C6 9.5 12 3 12 3z"/></svg></span></div>
+        <span class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+        <path d="M12 3.2c2.9 3.6 5.6 6.9 5.6 10.1a5.6 5.6 0 1 1-11.2 0C6.4 10.1 9.1 6.8 12 3.2z" fill="#4db8ff" fill-opacity=".18" stroke="#4db8ff" stroke-width="1.7"/>
+        <path d="M9.3 13.6a2.8 2.8 0 0 0 2.7 3.4" stroke="#4db8ff" stroke-width="1.7" stroke-linecap="round"/></svg></span></div>
       <div class="val" id="vH">—<small>%</small></div>
       <div class="hint" id="hH">&nbsp;</div>
     </div>
     <div class="card s">
       <div class="top"><span class="label">رطوبة التربة</span>
-        <span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#35d6a0" stroke-width="2" stroke-linecap="round"><path d="M4 18h16M7 18c0-4 2-7 5-9 3 2 5 5 5 9"/></svg></span></div>
+        <span class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+        <path d="M12 21v-7.5" stroke="#35d6a0" stroke-width="1.7" stroke-linecap="round"/>
+        <path d="M12 13.5c0-3.6 2.7-6.5 6.2-6.5 0 3.6-2.8 6.5-6.2 6.5z" fill="#35d6a0" fill-opacity=".22" stroke="#35d6a0" stroke-width="1.6"/>
+        <path d="M12 15.8c0-2.9-2.3-5.3-5.2-5.3 0 2.9 2.3 5.3 5.2 5.3z" fill="#35d6a0" fill-opacity=".14" stroke="#35d6a0" stroke-width="1.6"/>
+        <path d="M6.5 21h11" stroke="#35d6a0" stroke-width="1.7" stroke-linecap="round"/></svg></span></div>
       <div class="val" id="vS">—<small>%</small></div>
       <div class="hint" id="hS">&nbsp;</div>
     </div>
