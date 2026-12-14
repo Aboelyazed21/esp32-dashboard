@@ -176,6 +176,9 @@ function drawChart(){
   const ctx = c.getContext("2d");
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.clearRect(0,0,w,h);
+  ctx.direction = "ltr";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
 
   const pts = readings.slice(-24).map(r => r[activeKey]).filter(v => Number.isFinite(v));
   const color = activeKey === "t" ? "#ff9d4d" : activeKey === "h" ? "#4db8ff" : "#35d6a0";
@@ -189,9 +192,9 @@ function drawChart(){
     const y = pad.t + ih * i/4;
     ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w-pad.r, y); ctx.stroke();
     const val = max - span * i/4;
-    ctx.fillText(fmt(val), 4, y + 3);
+    ctx.fillText(fmt(val), pad.l - 8, y);
   }
-  if (pts.length < 2){ ctx.fillStyle="#7f92ae"; ctx.fillText("محتاج قراءتين على الأقل لرسم الخط", pad.l+6, pad.t+ih/2); return; }
+  if (pts.length < 2){ ctx.direction="rtl"; ctx.textAlign="right"; ctx.fillStyle="#7f92ae"; ctx.fillText("محتاج قراءتين على الأقل لرسم الخط", w-pad.r, pad.t+ih/2); return; }
 
   const X = i => pad.l + iw * (i/(pts.length-1));
   const Y = v => pad.t + ih - ih * ((v - min) / span);
@@ -209,6 +212,15 @@ function drawChart(){
 
   ctx.fillStyle = color;
   pts.forEach((v,i) => { ctx.beginPath(); ctx.arc(X(i), Y(v), 2.6, 0, 7); ctx.fill(); });
+
+  // time labels under the axis
+  const span_ = readings.slice(-24).filter(r => Number.isFinite(r[activeKey]));
+  if (span_.length > 1){
+    const tfmt = d => new Date(d).toLocaleTimeString("ar-EG", {hour:"2-digit", minute:"2-digit"});
+    ctx.fillStyle = "#7f92ae"; ctx.font = "10px Tahoma"; ctx.direction = "ltr";
+    ctx.textAlign = "left";  ctx.fillText(tfmt(span_[0].ts), pad.l, h - 8);
+    ctx.textAlign = "right"; ctx.fillText(tfmt(span_[span_.length-1].ts), w - pad.r, h - 8);
+  }
 }
 
 function render(){
