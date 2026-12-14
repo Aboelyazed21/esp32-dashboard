@@ -1,504 +1,276 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>لوحة متابعة البيئة | ESP32</title>
-<meta name="description" content="لوحة متابعة حرارة ورطوبة ورطوبة تربة لعقدة ESP32، تقرأ القراءات مباشرة من ntfy بدون سيرفر.">
-<meta name="theme-color" content="#0b1020">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>لوحة متابعة البيئة</title>
 <style>
-  :root{
-    --bg:#0b1020;
-    --bg-2:#101830;
-    --card:rgba(255,255,255,.045);
-    --card-line:rgba(255,255,255,.09);
-    --ink:#eef2ff;
-    --muted:#8b97b8;
-    --temp:#fb923c;
-    --hum:#60a5fa;
-    --soil:#34d399;
-    --warn:#f87171;
-    --amber:#fbbf24;
-    --radius:18px;
-    --shadow:0 18px 40px -24px rgba(0,0,0,.9);
-  }
-  *{box-sizing:border-box}
-  html,body{margin:0;padding:0}
-  body{
-    min-height:100vh;
-    background:
-      radial-gradient(1100px 520px at 100% -10%, rgba(52,211,153,.16), transparent 60%),
-      radial-gradient(900px 480px at -10% 0%, rgba(96,165,250,.16), transparent 60%),
-      linear-gradient(180deg,var(--bg) 0%,var(--bg-2) 100%);
-    background-attachment:fixed;
-    color:var(--ink);
-    font-family:"Cairo","Segoe UI","Noto Sans Arabic",Tahoma,system-ui,sans-serif;
-    -webkit-font-smoothing:antialiased;
-    line-height:1.6;
-  }
-  .wrap{max-width:1080px;margin:0 auto;padding:22px 16px 40px}
-
-  header{display:flex;flex-direction:column;gap:12px;margin-bottom:20px}
-  .brand{display:flex;align-items:center;gap:12px}
-  .logo{
-    width:44px;height:44px;border-radius:13px;flex:0 0 auto;
-    display:grid;place-items:center;
-    background:linear-gradient(145deg,rgba(52,211,153,.28),rgba(96,165,250,.22));
-    border:1px solid rgba(255,255,255,.14);
-    box-shadow:var(--shadow);
-  }
-  .logo svg{width:24px;height:24px;stroke:#d9f7ee}
-  h1{margin:0;font-size:20px;font-weight:800;letter-spacing:.2px}
-  .sub{margin:2px 0 0;font-size:12.5px;color:var(--muted)}
-  .status{
-    display:inline-flex;align-items:center;gap:8px;align-self:flex-start;
-    padding:8px 14px;border-radius:999px;font-size:12.5px;font-weight:600;
-    background:var(--card);border:1px solid var(--card-line);
-    backdrop-filter:blur(8px);
-  }
-  .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:0 0 auto}
-  .dot.ok{background:var(--soil);box-shadow:0 0 0 4px rgba(52,211,153,.16);animation:pulse 2.6s ease-in-out infinite}
-  .dot.late{background:var(--amber);box-shadow:0 0 0 4px rgba(251,191,36,.16)}
-  .dot.bad{background:var(--warn);box-shadow:0 0 0 4px rgba(248,113,113,.16)}
-  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
-
-  .cards{display:grid;grid-template-columns:1fr;gap:12px;margin-bottom:14px}
-  @media(min-width:640px){.cards{grid-template-columns:repeat(3,1fr)}}
-  .card{
-    position:relative;overflow:hidden;
-    background:var(--card);border:1px solid var(--card-line);
-    border-radius:var(--radius);padding:16px 16px 14px;
-    box-shadow:var(--shadow);backdrop-filter:blur(10px);
-  }
-  .card::after{
-    content:"";position:absolute;inset-inline-start:0;top:0;bottom:0;width:3px;
-    background:var(--accent,var(--soil));opacity:.9;
-  }
-  .card .top{display:flex;align-items:center;justify-content:space-between;gap:8px}
-  .label{font-size:13px;color:var(--muted);font-weight:600}
-  .icon{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;
-        background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.07)}
-  .icon svg{width:18px;height:18px;stroke:var(--accent);fill:none;stroke-width:1.8;
-            stroke-linecap:round;stroke-linejoin:round}
-  .value{display:flex;align-items:baseline;gap:6px;margin-top:10px}
-  .value b{font-size:38px;font-weight:800;line-height:1.05;letter-spacing:-.5px;
-           font-variant-numeric:tabular-nums}
-  .value span{font-size:15px;color:var(--muted);font-weight:600}
-  .note{margin-top:6px;font-size:12px;color:var(--muted);min-height:18px}
-  .card.alert .note{color:var(--warn);font-weight:700}
-  .card.alert::after{background:var(--warn)}
-
-  .panel{
-    background:var(--card);border:1px solid var(--card-line);border-radius:var(--radius);
-    padding:16px;box-shadow:var(--shadow);backdrop-filter:blur(10px);margin-bottom:14px;
-  }
-  .panel-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
-  .panel-head h2{margin:0;font-size:15px;font-weight:700}
-  .panel-head .hint{font-size:11.5px;color:var(--muted)}
-  .tabs{display:flex;gap:6px;flex-wrap:wrap}
-  .tab{
-    border:1px solid var(--card-line);background:rgba(255,255,255,.04);color:var(--muted);
-    font-family:inherit;font-size:12px;font-weight:700;padding:6px 12px;border-radius:999px;
-    cursor:pointer;transition:.18s;
-  }
-  .tab[aria-pressed="true"]{color:#08131a;background:var(--temp);border-color:transparent}
-  .tab[data-metric="h"][aria-pressed="true"]{background:var(--hum)}
-  .tab[data-metric="s"][aria-pressed="true"]{background:var(--soil)}
-  #chartBox{position:relative}
-  #chart{display:block;width:100%;height:auto;overflow:visible;direction:ltr;max-height:340px}
-  .empty{
-    display:grid;place-items:center;min-height:170px;text-align:center;
-    color:var(--muted);font-size:13px;padding:10px;
-  }
-  .empty[hidden]{display:none}
-
-  table{width:100%;border-collapse:collapse;font-size:13px}
-  th,td{padding:9px 6px;text-align:right;white-space:nowrap}
-  thead th{font-size:11.5px;color:var(--muted);font-weight:700;border-bottom:1px solid var(--card-line)}
-  tbody tr+tr td{border-top:1px solid rgba(255,255,255,.05)}
-  td.num{font-variant-numeric:tabular-nums;font-weight:700}
-  td.t{color:var(--muted);font-weight:600}
-  .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
-
-  footer{color:var(--muted);font-size:11.5px;text-align:center;line-height:1.9;margin-top:6px}
-  footer code{font-family:ui-monospace,Menlo,Consolas,monospace;color:#b9c6e6}
+:root{
+  --bg:#0a0f1c; --bg2:#101a2e; --card:rgba(255,255,255,.055); --stroke:rgba(255,255,255,.10);
+  --txt:#eef3fb; --dim:#8fa2bf; --temp:#ff9d4d; --hum:#4db8ff; --soil:#35d6a0;
+  --glowT:rgba(255,157,77,.28); --glowH:rgba(77,184,255,.28); --glowS:rgba(53,214,160,.28);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  min-height:100vh;color:var(--txt);
+  font-family:"Segoe UI","Tahoma",system-ui,-apple-system,"Noto Naskh Arabic",sans-serif;
+  background:
+    radial-gradient(1100px 600px at 85% -10%,rgba(77,184,255,.13),transparent 60%),
+    radial-gradient(900px 520px at 10% 0%,rgba(255,157,77,.10),transparent 60%),
+    linear-gradient(180deg,var(--bg),var(--bg2) 60%,#0a0f1c);
+  padding:22px 16px 40px;
+}
+.wrap{max-width:760px;margin:0 auto}
+header{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+.mark{width:52px;height:52px;flex:0 0 auto;position:relative}
+.mark svg{width:100%;height:100%;display:block;overflow:visible}
+.ring{transform-origin:50% 50%;animation:spin 9s linear infinite}
+.core{animation:pulse 2.6s ease-in-out infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{0%,100%{opacity:.55;transform:scale(.86)}50%{opacity:1;transform:scale(1)}}
+h1{font-size:20px;margin:0;letter-spacing:.2px}
+.sub{font-size:12.5px;color:var(--dim);margin-top:3px;line-height:1.5}
+.pill{display:inline-flex;align-items:center;gap:8px;margin:16px 0 18px;padding:8px 14px;border-radius:999px;
+  background:var(--card);border:1px solid var(--stroke);font-size:12.5px;color:#cfe0f5;backdrop-filter:blur(10px)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--soil);box-shadow:0 0 0 4px rgba(53,214,160,.16);animation:pulse 2.4s ease-in-out infinite}
+.dot.off{background:#ff6b6b;box-shadow:0 0 0 4px rgba(255,107,107,.16)}
+.cards{display:grid;grid-template-columns:1fr;gap:14px}
+@media(min-width:640px){.cards{grid-template-columns:repeat(3,1fr)}}
+.card{position:relative;padding:18px 18px 16px;border-radius:20px;background:var(--card);
+  border:1px solid var(--stroke);backdrop-filter:blur(14px);overflow:hidden}
+.card::after{content:"";position:absolute;inset-inline-start:0;top:18px;bottom:18px;width:3px;border-radius:3px;opacity:.9}
+.card.t::after{background:var(--temp);box-shadow:0 0 18px var(--glowT)}
+.card.h::after{background:var(--hum);box-shadow:0 0 18px var(--glowH)}
+.card.s::after{background:var(--soil);box-shadow:0 0 18px var(--glowS)}
+.card .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ico{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.06);border:1px solid var(--stroke)}
+.label{font-size:13px;color:var(--dim)}
+.val{font-size:34px;font-weight:700;margin-top:12px;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.val small{font-size:15px;font-weight:600;color:var(--dim);margin-inline-start:3px}
+.hint{font-size:11.5px;color:var(--dim);margin-top:6px}
+.panel{margin-top:16px;border-radius:20px;background:var(--card);border:1px solid var(--stroke);backdrop-filter:blur(14px);padding:16px}
+.panel h2{font-size:14.5px;margin:0 0 12px;font-weight:600}
+.tabs{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.tab{border:1px solid var(--stroke);background:rgba(255,255,255,.04);color:#c8d7ea;font:inherit;font-size:12px;
+  padding:7px 14px;border-radius:999px;cursor:pointer;transition:.18s}
+.tab[aria-selected="true"]{background:linear-gradient(180deg,#ffb066,#ff8f33);color:#26160a;border-color:transparent;font-weight:700}
+canvas{width:100%;height:190px;display:block}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{color:var(--dim);font-weight:600;text-align:right;padding:8px 6px;border-bottom:1px solid var(--stroke)}
+td{padding:9px 6px;border-bottom:1px solid rgba(255,255,255,.05);font-variant-numeric:tabular-nums}
+tbody tr:last-child td{border-bottom:0}
+.foot{margin-top:18px;font-size:11.5px;color:var(--dim);text-align:center;line-height:1.7}
+.sk{position:relative;overflow:hidden;background:rgba(255,255,255,.06);border-radius:10px;color:transparent}
+.sk::after{content:"";position:absolute;inset:0;transform:translateX(-100%);
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.13),transparent);animation:sh 1.3s infinite}
+@keyframes sh{100%{transform:translateX(100%)}}
+@media (prefers-reduced-motion: reduce){
+  .ring,.core,.dot,.sk::after{animation:none!important}
+}
 </style>
 </head>
 <body>
 <div class="wrap">
-
   <header>
-    <div class="brand">
-      <div class="logo" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 3v4M12 17v4M3 12h4M17 12h4"/>
-          <rect x="8" y="8" width="8" height="8" rx="2"/>
-        </svg>
-      </div>
-      <div>
-        <h1>لوحة متابعة البيئة</h1>
-        <p class="sub">عقدة ESP32 &middot; حرارة ورطوبة ورطوبة تربة &middot; قراءة كل ٥ دقائق</p>
-      </div>
+    <div class="mark" aria-hidden="true">
+      <svg viewBox="0 0 48 48">
+        <defs>
+          <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#4db8ff"/><stop offset="1" stop-color="#35d6a0"/>
+          </linearGradient>
+        </defs>
+        <circle class="ring" cx="24" cy="24" r="20" fill="none" stroke="url(#g1)" stroke-width="2"
+                stroke-dasharray="7 9" stroke-linecap="round" opacity=".85"/>
+        <circle cx="24" cy="24" r="13" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="1"/>
+        <circle class="core" cx="24" cy="24" r="5.5" fill="#35d6a0"/>
+      </svg>
     </div>
-    <div class="status" id="status"><span class="dot" id="statusDot"></span><span id="statusText">جارٍ الاتصال بمصدر القراءات…</span></div>
+    <div>
+      <h1>لوحة متابعة البيئة</h1>
+      <div class="sub">عقدة ESP32 — حرارة ورطوبة وتربة، قراءة كل ٥ دقائق</div>
+    </div>
   </header>
 
-  <section class="cards" aria-label="أحدث قراءة">
-    <article class="card" id="cardTemp" style="--accent:var(--temp)">
-      <div class="top">
-        <span class="label">درجة الحرارة</span>
-        <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0Z"/></svg></span>
-      </div>
-      <div class="value"><b id="tempVal">—</b><span>°C</span></div>
-      <div class="note" id="tempNote"></div>
-    </article>
+  <div class="pill" id="status"><span class="dot" id="dot"></span><span id="statusText">جارٍ التحميل…</span></div>
 
-    <article class="card" id="cardHum" style="--accent:var(--hum)">
-      <div class="top">
-        <span class="label">رطوبة الهواء</span>
-        <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5c3 3.6 5.5 6.4 5.5 9.3A5.5 5.5 0 0 1 12 18.3a5.5 5.5 0 0 1-5.5-5.5C6.5 9.9 9 7.1 12 3.5Z"/></svg></span>
-      </div>
-      <div class="value"><b id="humVal">—</b><span>%</span></div>
-      <div class="note" id="humNote"></div>
-    </article>
-
-    <article class="card" id="cardSoil" style="--accent:var(--soil)">
-      <div class="top">
-        <span class="label">رطوبة التربة</span>
-        <span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20c-4 0-7-2.4-7-6 0-3.2 3-6.6 7-11 4 4.4 7 7.8 7 11 0 3.6-3 6-7 6Z"/><path d="M12 20v-6"/></svg></span>
-      </div>
-      <div class="value"><b id="soilVal">—</b><span>%</span></div>
-      <div class="note" id="soilNote"></div>
-    </article>
+  <section class="cards">
+    <div class="card t">
+      <div class="top"><span class="label">درجة الحرارة</span>
+        <span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ff9d4d" stroke-width="2" stroke-linecap="round"><path d="M14 14V5a2 2 0 1 0-4 0v9a4 4 0 1 0 4 0z"/></svg></span></div>
+      <div class="val" id="vT">—<small>°C</small></div>
+      <div class="hint" id="hT">&nbsp;</div>
+    </div>
+    <div class="card h">
+      <div class="top"><span class="label">رطوبة الهواء</span>
+        <span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4db8ff" stroke-width="2" stroke-linecap="round"><path d="M12 3s6 6.5 6 10.5a6 6 0 0 1-12 0C6 9.5 12 3 12 3z"/></svg></span></div>
+      <div class="val" id="vH">—<small>%</small></div>
+      <div class="hint" id="hH">&nbsp;</div>
+    </div>
+    <div class="card s">
+      <div class="top"><span class="label">رطوبة التربة</span>
+        <span class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#35d6a0" stroke-width="2" stroke-linecap="round"><path d="M4 18h16M7 18c0-4 2-7 5-9 3 2 5 5 5 9"/></svg></span></div>
+      <div class="val" id="vS">—<small>%</small></div>
+      <div class="hint" id="hS">&nbsp;</div>
+    </div>
   </section>
 
   <section class="panel">
-    <div class="panel-head">
-      <h2>تطور القراءات</h2>
-      <div class="tabs" role="group" aria-label="اختيار القياس">
-        <button class="tab" data-metric="t" aria-pressed="true">الحرارة</button>
-        <button class="tab" data-metric="h" aria-pressed="false">الرطوبة</button>
-        <button class="tab" data-metric="s" aria-pressed="false">التربة</button>
-      </div>
+    <h2>تطور القراءات</h2>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" aria-selected="true" data-k="t">الحرارة</button>
+      <button class="tab" role="tab" aria-selected="false" data-k="h">الرطوبة</button>
+      <button class="tab" role="tab" aria-selected="false" data-k="s">التربة</button>
     </div>
-    <div id="chartBox">
-      <svg id="chart" viewBox="0 0 320 170" role="img" aria-label="مخطط القراءات"></svg>
-      <div class="empty" id="chartEmpty" hidden>لا توجد قراءات كافية لرسم المخطط بعد.</div>
-    </div>
-    <p class="hint" style="margin:10px 0 0;font-size:11.5px;color:var(--muted)" id="chartHint">آخر ٢٤ قراءة محفوظة عند مزوّد البوش (حتى ١٢ ساعة).</p>
+    <canvas id="chart"></canvas>
   </section>
 
   <section class="panel">
-    <div class="panel-head">
-      <h2>سجل القراءات</h2>
-      <span class="hint" id="updated">آخر تحديث: —</span>
-    </div>
-    <div class="scroll">
-      <table>
-        <thead>
-          <tr><th>الوقت</th><th>الحرارة</th><th>الرطوبة</th><th>التربة</th></tr>
-        </thead>
-        <tbody id="logBody">
-          <tr><td colspan="4" style="text-align:center;color:var(--muted);padding:18px">لا توجد قراءات بعد</td></tr>
-        </tbody>
-      </table>
-    </div>
+    <h2>سجل القراءات</h2>
+    <table>
+      <thead><tr><th>الوقت</th><th>الحرارة</th><th>الرطوبة</th><th>التربة</th></tr></thead>
+      <tbody id="log">
+        <tr><td colspan="4"><div class="sk" style="height:16px"></div></td></tr>
+        <tr><td colspan="4"><div class="sk" style="height:16px"></div></td></tr>
+        <tr><td colspan="4"><div class="sk" style="height:16px"></div></td></tr>
+      </tbody>
+    </table>
   </section>
 
-  <footer>
-    صفحة ثابتة بدون سيرفر وبدون توكن &middot; تقرأ سجل الرسائل من <code>ntfy.sh</code> مباشرة في المتصفح<br>
-    الجهاز يرسل قراءة جديدة كل ٥ دقائق، والصفحة تتحدّث تلقائياً كل دقيقة.
-  </footer>
+  <div class="foot">صفحة ثابتة على GitHub Pages، بدون سيرفر وبدون توكن.<br>تقرأ سجل الرسائل من ntfy.sh وتتحدث كل دقيقة.</div>
 </div>
 
 <script>
-(function () {
-  "use strict";
+const TOPIC = "esp32-d23e7d12";
+const ENDPOINT = `https://ntfy.sh/${TOPIC}/json?poll=1`;
+let readings = [];
+let activeKey = "t";
 
-  var TOPIC = "esp32-d23e7d12";                 // same topic as secrets.h
-  var FEED = "https://ntfy.sh/" + TOPIC + "/json?poll=1";
-  var REFRESH_MS = 60000;
-  var MAX_POINTS = 24;
-  var TZ = "Africa/Cairo";
+const fmt = n => (n === null || n === undefined || Number.isNaN(n)) ? "—" : (Math.round(n * 10) / 10);
 
-  var METRICS = {
-    t: { label: "الحرارة", unit: "°C", color: "#fb923c" },
-    h: { label: "الرطوبة", unit: "%",  color: "#60a5fa" },
-    s: { label: "التربة",  unit: "%",  color: "#34d399" }
-  };
-
-  var state = { readings: [], metric: "t", lastFetchOk: false };
-
-  var nf = new Intl.NumberFormat("ar-EG-u-nu-latn", { maximumFractionDigits: 1 });
-  var tf = new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
-    hour: "2-digit", minute: "2-digit", timeZone: TZ
-  });
-  var df = new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
-    day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: TZ
-  });
-
-  function num(v, digits) {
-    if (v === null || v === undefined || !isFinite(v)) return "—";
-    return new Intl.NumberFormat("ar-EG-u-nu-latn",
-      { maximumFractionDigits: digits, minimumFractionDigits: 0 }).format(v);
+function animateTo(el, value, suffix){
+  const target = Number(value);
+  if (!Number.isFinite(target)) { el.innerHTML = "—<small>" + suffix + "</small>"; return; }
+  const start = performance.now(), from = Number(el.dataset.v || 0), dur = 550;
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduce) { el.dataset.v = target; el.innerHTML = fmt(target) + "<small>" + suffix + "</small>"; return; }
+  function step(now){
+    const p = Math.min(1, (now - start) / dur);
+    const e = 1 - Math.pow(1 - p, 3);
+    const v = from + (target - from) * e;
+    el.innerHTML = fmt(v) + "<small>" + suffix + "</small>";
+    if (p < 1) requestAnimationFrame(step); else el.dataset.v = target;
   }
+  requestAnimationFrame(step);
+}
 
-  function ago(seconds) {
-    if (seconds < 60) return "الآن";
-    var m = Math.round(seconds / 60);
-    if (m === 1) return "قبل دقيقة";
-    if (m === 2) return "قبل دقيقتين";
-    if (m <= 10) return "قبل " + num(m) + " دقائق";
-    if (m < 60) return "قبل " + num(m) + " دقيقة";
-    var h = Math.round(m / 60);
-    if (h === 1) return "قبل ساعة";
-    if (h === 2) return "قبل ساعتين";
-    if (h <= 10) return "قبل " + num(h) + " ساعات";
-    return "قبل " + num(h) + " ساعة";
+function labelTemp(t){ if(t==null) return ""; if(t<18) return "بارد نسبيًا"; if(t<26) return "معتدل ومريح"; if(t<32) return "دافئ"; return "حار"; }
+function labelHum(h){ if(h==null) return ""; if(h<35) return "جاف"; if(h<65) return "رطوبة معتدلة"; return "رطوبة عالية"; }
+function labelSoil(s){ if(s==null) return ""; if(s<30) return "التربة عطشانة"; if(s<60) return "رطوبة مناسبة"; return "التربة مبلولة"; }
+
+function drawChart(){
+  const c = document.getElementById("chart");
+  const dpr = window.devicePixelRatio || 1;
+  const w = c.clientWidth, h = 190;
+  c.width = w * dpr; c.height = h * dpr;
+  const ctx = c.getContext("2d");
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,w,h);
+
+  const pts = readings.slice(-24).map(r => r[activeKey]).filter(v => Number.isFinite(v));
+  const color = activeKey === "t" ? "#ff9d4d" : activeKey === "h" ? "#4db8ff" : "#35d6a0";
+  const pad = {l:34,r:10,t:12,b:24};
+  const iw = w - pad.l - pad.r, ih = h - pad.t - pad.b;
+
+  ctx.strokeStyle = "rgba(255,255,255,.07)"; ctx.lineWidth = 1;
+  ctx.font = "10px Tahoma"; ctx.fillStyle = "#7f92ae";
+  const min = Math.min(...pts), max = Math.max(...pts), span = (max - min) || 1;
+  for (let i=0;i<=4;i++){
+    const y = pad.t + ih * i/4;
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w-pad.r, y); ctx.stroke();
+    const val = max - span * i/4;
+    ctx.fillText(fmt(val), 4, y + 3);
   }
+  if (pts.length < 2){ ctx.fillStyle="#7f92ae"; ctx.fillText("محتاج قراءتين على الأقل لرسم الخط", pad.l+6, pad.t+ih/2); return; }
 
-  function toNumber(v) {
-    if (v === null || v === undefined || v === "") return null;
-    var n = Number(v);
-    return isFinite(n) ? n : null;
+  const X = i => pad.l + iw * (i/(pts.length-1));
+  const Y = v => pad.t + ih - ih * ((v - min) / span);
+
+  const grad = ctx.createLinearGradient(0, pad.t, 0, pad.t+ih);
+  grad.addColorStop(0, color + "66"); grad.addColorStop(1, color + "00");
+  ctx.beginPath(); ctx.moveTo(X(0), Y(pts[0]));
+  for (let i=1;i<pts.length;i++) ctx.lineTo(X(i), Y(pts[i]));
+  ctx.lineTo(X(pts.length-1), pad.t+ih); ctx.lineTo(X(0), pad.t+ih); ctx.closePath();
+  ctx.fillStyle = grad; ctx.fill();
+
+  ctx.beginPath(); ctx.moveTo(X(0), Y(pts[0]));
+  for (let i=1;i<pts.length;i++) ctx.lineTo(X(i), Y(pts[i]));
+  ctx.strokeStyle = color; ctx.lineWidth = 2.2; ctx.lineJoin = "round"; ctx.stroke();
+
+  ctx.fillStyle = color;
+  pts.forEach((v,i) => { ctx.beginPath(); ctx.arc(X(i), Y(v), 2.6, 0, 7); ctx.fill(); });
+}
+
+function render(){
+  const last = readings[readings.length - 1];
+  const tEl = document.getElementById("vT"), hEl = document.getElementById("vH"), sEl = document.getElementById("vS");
+  animateTo(tEl, last ? last.t : NaN, "°C");
+  animateTo(hEl, last ? last.h : NaN, "%");
+  animateTo(sEl, last ? last.s : NaN, "%");
+  document.getElementById("hT").textContent = labelTemp(last && last.t);
+  document.getElementById("hH").textContent = labelHum(last && last.h);
+  document.getElementById("hS").textContent = labelSoil(last && last.s);
+
+  const body = document.getElementById("log");
+  const rows = readings.slice(-10).reverse();
+  body.innerHTML = rows.length ? rows.map(r => {
+    const d = new Date(r.ts);
+    const time = d.toLocaleString("ar-EG", {day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"});
+    return `<tr><td>${time}</td><td>${fmt(r.t)}°</td><td>${fmt(r.h)}%</td><td>${fmt(r.s)}%</td></tr>`;
+  }).join("") : `<tr><td colspan="4" style="color:#7f92ae">لا توجد قراءات بعد</td></tr>`;
+
+  const dot = document.getElementById("dot"), txt = document.getElementById("statusText");
+  if (last){
+    const mins = Math.round((Date.now() - last.ts) / 60000);
+    txt.textContent = mins < 15 ? `الجهاز متصل — آخر قراءة قبل ${mins} دقيقة`
+      : `آخر قراءة قبل ${mins} دقيقة`;
+    dot.className = mins < 15 ? "dot" : "dot off";
+  } else {
+    txt.textContent = "لا توجد قراءات"; dot.className = "dot off";
   }
+  drawChart();
+}
 
-  // ntfy returns one JSON object per line (NDJSON); the sensor payload
-  // itself is the JSON string in the "message" field.
-  function parseFeed(text) {
-    var out = [];
-    var seen = {};
-    text.split("\n").forEach(function (line) {
-      line = line.trim();
-      if (!line) return;
-      var env;
-      try { env = JSON.parse(line); } catch (e) { return; }
-      if (!env || env.event !== "message" || !env.message) return;
-      var body;
-      try { body = JSON.parse(env.message); } catch (e) { return; }
-      if (!body || typeof body !== "object") return;
-      var time = Number(env.time) || 0;
-      var id = env.id || String(time);
-      if (seen[id]) return;
-      seen[id] = 1;
-      out.push({
-        id: id,
-        time: time,
-        t: toNumber(body.t !== undefined ? body.t : body.temp),
-        h: toNumber(body.h !== undefined ? body.h : body.hum),
-        s: toNumber(body.s !== undefined ? body.s : body.soil)
-      });
-    });
-    out.sort(function (a, b) { return a.time - b.time; });
-    return out;
+async function load(){
+  try{
+    const res = await fetch(ENDPOINT, {cache:"no-store"});
+    const text = await res.text();
+    readings = text.split("\n").filter(Boolean).map(line => {
+      try{
+        const m = JSON.parse(line);
+        if (m.event !== "message" || !m.message) return null;
+        const d = JSON.parse(m.message);
+        return {ts: m.time * 1000, t: d.t ?? null, h: d.h ?? null, s: d.s ?? null, raw: d.raw ?? null, wake: d.wake ?? null};
+      }catch(e){ return null; }
+    }).filter(Boolean).sort((a,b) => a.ts - b.ts);
+  }catch(e){
+    document.getElementById("statusText").textContent = "تعذر الوصول لبيانات القراءات";
+    document.getElementById("dot").className = "dot off";
+    return;
   }
+  render();
+}
 
-  function render() {
-    var list = state.readings;
-    var latest = list.length ? list[list.length - 1] : null;
-
-    setValue("tempVal", latest && latest.t, 1);
-    setValue("humVal", latest && latest.h, 0);
-    setValue("soilVal", latest && latest.s, 0);
-
-    document.getElementById("tempNote").textContent =
-      latest && latest.t !== null ? comfort(latest.t) : "لا توجد قراءة";
-    document.getElementById("humNote").textContent =
-      latest && latest.h !== null ? humidityNote(latest.h) : "لا توجد قراءة";
-
-    var soilCard = document.getElementById("cardSoil");
-    var soilNote = document.getElementById("soilNote");
-    if (latest && latest.s !== null) {
-      if (latest.s < 30) {
-        soilCard.classList.add("alert");
-        soilNote.textContent = "التربة جافة — تحتاج ري";
-      } else {
-        soilCard.classList.remove("alert");
-        soilNote.textContent = latest.s < 45 ? "رطوبة منخفضة نسبياً" : "التربة في نطاق جيد";
-      }
-    } else {
-      soilCard.classList.remove("alert");
-      soilNote.textContent = "لا توجد قراءة";
-    }
-
-    var dot = document.getElementById("statusDot");
-    var statusText = document.getElementById("statusText");
-    var updated = document.getElementById("updated");
-    dot.className = "dot";
-    if (!state.lastFetchOk) {
-      dot.classList.add("bad");
-      statusText.textContent = "تعذّر الوصول إلى مصدر القراءات — تحقق من الشبكة";
-      updated.textContent = "آخر تحديث: —";
-    } else if (!latest) {
-      statusText.textContent = "متصل — في انتظار أول قراءة من الجهاز";
-      updated.textContent = "آخر تحديث: —";
-    } else {
-      var age = Math.max(0, Math.floor(Date.now() / 1000 - latest.time));
-      if (age < 15 * 60) {
-        dot.classList.add("ok");
-        statusText.textContent = "الجهاز متصل — آخر قراءة " + ago(age);
-      } else if (age < 60 * 60) {
-        dot.classList.add("late");
-        statusText.textContent = "تأخير في الإرسال — آخر قراءة " + ago(age);
-      } else {
-        dot.classList.add("bad");
-        statusText.textContent = "الجهاز متوقف عن الإرسال — آخر قراءة " + ago(age);
-      }
-      updated.textContent = "آخر تحديث: " + tf.format(new Date(latest.time * 1000));
-    }
-
+document.querySelectorAll(".tab").forEach(btn => {
+  btn.addEventListener("click", () => {
+    activeKey = btn.dataset.k;
+    document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", String(b === btn)));
     drawChart();
-    renderLog(list);
-  }
-
-  function setValue(id, v, digits) {
-    document.getElementById(id).textContent =
-      (v === null || v === undefined) ? "—" : num(v, digits);
-  }
-
-  function comfort(t) {
-    if (t >= 38) return "حرارة مرتفعة جداً";
-    if (t >= 30) return "الجو حار";
-    if (t >= 20) return "حرارة مريحة";
-    if (t >= 12) return "الجو بارد قليلاً";
-    return "الجو بارد";
-  }
-
-  function humidityNote(h) {
-    if (h >= 70) return "رطوبة عالية";
-    if (h >= 40) return "رطوبة معتدلة";
-    if (h >= 25) return "هواء جاف";
-    return "هواء جاف جداً";
-  }
-
-  function drawChart() {
-    var svg = document.getElementById("chart");
-    var empty = document.getElementById("chartEmpty");
-    var m = METRICS[state.metric];
-
-    var pts = state.readings.filter(function (r) { return r[state.metric] !== null; });
-    pts = pts.slice(-MAX_POINTS);
-
-    if (pts.length < 2) {
-      svg.innerHTML = "";
-      empty.hidden = false;
-      return;
-    }
-    empty.hidden = true;
-
-    // Wider canvas on desktop so the plot keeps a sane height.
-    var wide = svg.parentElement.clientWidth > 620;
-    var W = wide ? 660 : 330, H = wide ? 200 : 175;
-    var PL = wide ? 44 : 34, PR = 10, PT = 16, PB = wide ? 30 : 26;
-    var FS = wide ? 11 : 9;
-    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
-    var plotW = W - PL - PR, plotH = H - PT - PB;
-
-    var values = pts.map(function (p) { return p[state.metric]; });
-    var lo = Math.min.apply(null, values);
-    var hi = Math.max.apply(null, values);
-    var pad = (hi - lo) * 0.18 || 2;
-    lo -= pad; hi += pad;
-    if (state.metric === "h" || state.metric === "s") { lo = Math.max(0, lo); hi = Math.min(100, hi); }
-    if (hi - lo < 1) { hi = lo + 1; }
-
-    var t0 = pts[0].time, t1 = pts[pts.length - 1].time;
-    var span = (t1 - t0) || 1;
-
-    function X(t) { return PL + ((t - t0) / span) * plotW; }
-    function Y(v) { return PT + plotH - ((v - lo) / (hi - lo)) * plotH; }
-
-    var line = "";
-    pts.forEach(function (p, i) {
-      line += (i === 0 ? "M" : "L") + X(p.time).toFixed(1) + " " + Y(p[state.metric]).toFixed(1) + " ";
-    });
-    var area = line + "L" + X(t1).toFixed(1) + " " + (PT + plotH) + " L" + X(t0).toFixed(1) + " " + (PT + plotH) + " Z";
-
-    var grid = "";
-    for (var i = 0; i <= 3; i++) {
-      var gv = lo + ((hi - lo) * i) / 3;
-      var gy = Y(gv).toFixed(1);
-      grid += '<line x1="' + PL + '" y1="' + gy + '" x2="' + (W - PR) + '" y2="' + gy + '" stroke="rgba(255,255,255,.07)" stroke-width="1"/>';
-      grid += '<text x="' + (PL - 8) + '" y="' + (Number(gy) + FS * 0.4) + '" text-anchor="end" font-size="' + FS + '" fill="#8b97b8">' +
-              num(Math.round(gv * 10) / 10, 0) + "</text>";
-    }
-
-    var dots = "";
-    pts.forEach(function (p, i) {
-      if (i !== pts.length - 1 && pts.length > 8) return;
-      dots += '<circle cx="' + X(p.time).toFixed(1) + '" cy="' + Y(p[state.metric]).toFixed(1) +
-              '" r="2.6" fill="' + m.color + '" stroke="#0b1020" stroke-width="1.2"/>';
-    });
-
-    var xLabels = '<text x="' + PL + '" y="' + (H - 8) + '" font-size="' + FS + '" fill="#8b97b8">' +
-                  tf.format(new Date(t0 * 1000)) + "</text>" +
-                  '<text x="' + (W - PR) + '" y="' + (H - 8) + '" font-size="' + FS + '" fill="#8b97b8" text-anchor="end">' +
-                  tf.format(new Date(t1 * 1000)) + "</text>";
-
-    svg.innerHTML =
-      '<defs><linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">' +
-      '<stop offset="0%" stop-color="' + m.color + '" stop-opacity=".30"/>' +
-      '<stop offset="100%" stop-color="' + m.color + '" stop-opacity="0"/>' +
-      "</linearGradient></defs>" +
-      grid +
-      '<path d="' + area + '" fill="url(#fill)"/>' +
-      '<path d="' + line + '" fill="none" stroke="' + m.color + '" stroke-width="2.2" ' +
-      'stroke-linejoin="round" stroke-linecap="round"/>' +
-      dots + xLabels +
-      '<text x="' + (W - PR) + '" y="' + (PT - 2) + '" text-anchor="end" font-size="' + (FS + 1) + '" fill="' + m.color + '">' +
-      m.label + " (" + m.unit + ")</text>";
-  }
-
-  function renderLog(list) {
-    var body = document.getElementById("logBody");
-    if (!list.length) {
-      body.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:18px">لا توجد قراءات بعد</td></tr>';
-      return;
-    }
-    var rows = list.slice(-6).reverse().map(function (r) {
-      return "<tr>" +
-        '<td class="t">' + df.format(new Date(r.time * 1000)) + "</td>" +
-        '<td class="num">' + (r.t === null ? "—" : num(r.t, 1) + " °C") + "</td>" +
-        '<td class="num">' + (r.h === null ? "—" : num(r.h, 0) + " %") + "</td>" +
-        '<td class="num">' + (r.s === null ? "—" : num(r.s, 0) + " %") + "</td>" +
-        "</tr>";
-    });
-    body.innerHTML = rows.join("");
-  }
-
-  function load() {
-    fetch(FEED, { cache: "no-store" })
-      .then(function (res) {
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        return res.text();
-      })
-      .then(function (text) {
-        state.readings = parseFeed(text);
-        state.lastFetchOk = true;
-        render();
-      })
-      .catch(function () {
-        state.lastFetchOk = false;
-        render();
-      });
-  }
-
-  document.querySelectorAll(".tab").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      state.metric = btn.getAttribute("data-metric");
-      document.querySelectorAll(".tab").forEach(function (b) {
-        b.setAttribute("aria-pressed", b === btn ? "true" : "false");
-      });
-      drawChart();
-    });
   });
-
-  load();
-  setInterval(load, REFRESH_MS);
-})();
+});
+window.addEventListener("resize", drawChart);
+load();
+setInterval(load, 60000);
 </script>
 </body>
 </html>
