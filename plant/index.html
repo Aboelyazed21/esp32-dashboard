@@ -87,7 +87,7 @@
   .lg{display:flex;align-items:center;gap:5px}
   .lg i{width:8px;height:8px;border-radius:2px;display:inline-block}
   /* events */
-  .events{grid-column:9/13;grid-row:4;padding:15px 17px 6px;display:flex;flex-direction:column}
+  .events{grid-column:9/13;grid-row:4;padding:15px 17px 6px;display:flex;flex-direction:column;overflow:hidden}
   .events h3{font-size:12.5px;font-weight:600;color:#3f574d;margin-bottom:12px}
   .ev{display:flex;gap:10px;padding-bottom:13px;position:relative}
   .ev:not(:last-child):before{content:"";position:absolute;top:14px;inset-inline-start:4.5px;width:1px;height:100%;background:#eef1ee}
@@ -281,7 +281,7 @@ const clean = s => String(s).replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B
 
 const MOODS = {
   none:    { t:"مستنية أول قراية", s:"مفيش قراية وصلت من البورد لسه", chip:"مفيش قراية", color:"#a3b1aa" },
-  ok:      { t:"كويسة ومبسوطة",    s:"التربة فوق حد التنبيه والجو معتدل", chip:"تمام", color:"#0f7a4f" },
+  ok:      { t:"كويسة ومبسوطة",    s:"التربة فوق حد التنبيه", chip:"تمام", color:"#0f7a4f" },
   thirsty: { t:"عطشانة يا زيزو",   s:"التربة تحت حد التنبيه والورق بدأ يدبل", chip:"عطشانة", color:"#a8551f" },
   happy:   { t:"شربت! الحمد لله",  s:"التربة طلعت مرة واحدة، يعني اتسقت", chip:"سقيانة", color:"#0f7a4f" },
   hot:     { t:"الجو حر أوي",      s:"الحرارة فوق ٣٢° ومحتاجة متابعة", chip:"حر", color:"#a8551f" },
@@ -300,7 +300,7 @@ function moodOf(list){
   if (!list.length) return "none";
   if (Date.now() - wateredAt < 90000) return "happy";
   const last = list[list.length - 1], prev = list[list.length - 2];
-  if (prev && isNum(prev.s) && isNum(last.s) && (last.s - prev.s) >= WATER_JUMP) { wateredAt = Date.now(); return "happy"; }
+  if (prev && isNum(prev.s) && isNum(last.s) && prev.s < SOIL_THRESHOLD && last.s >= SOIL_THRESHOLD + 10) { wateredAt = Date.now(); return "happy"; }
   if (isNum(last.s) && last.s < SOIL_THRESHOLD) return "thirsty";
   if (isNum(last.t) && last.t >= 32) return "hot";
   if (isNum(last.t) && last.t <= 15) return "cold";
@@ -325,7 +325,7 @@ function parsePayload(text){
     }
     ms.push({ ts, text: body });
   });
-  return { rs: rs.sort((a, b) => a.ts - b.ts), ms: ms.sort((a, b) => b.ts - a.ts) };
+  return { rs: rs.sort((a, b) => a.ts - b.ts).slice(-900), ms: ms.sort((a, b) => b.ts - a.ts).slice(0, 40) };
 }
 
 function windowRows(h){ const from = Date.now() - h * 3600 * 1000; return readings.filter(r => r.ts >= from); }
@@ -392,9 +392,11 @@ function render(){
 
   document.querySelector(".photo").className = "card photo f-" + key;
   document.getElementById("heroTitle").textContent = m.t;
-  document.getElementById("heroSub").textContent = last ? (m.s + " · آخر قراية " + stamp(last.ts)) : m.s;
+  const weather = !isNum(last && last.t) ? " · الحرارة مش بتتقرا من الحساس"
+    : (last.t >= 32 ? " · الجو حر" : (last.t <= 15 ? " · الجو بارد" : " · الجو معتدل"));
+  document.getElementById("heroSub").textContent = last ? (m.s + weather + " · آخر قراية " + stamp(last.ts)) : m.s;
   const pill = document.getElementById("statePill");
-  pill.textContent = m.chip + (soil === null ? "" : " · " + soil + "٪");
+  pill.textContent = m.chip + (soil === null ? "" : " · " + soil + "%");
   pill.style.color = m.color;
 
   const said = key === "thirsty" ? messages.find(x => /عطشان|تنبيه|محتاجة/.test(x.text) && Date.now() - x.ts < 30 * 60000) : null;
@@ -404,16 +406,20 @@ function render(){
   document.getElementById("lastAlert").textContent = alertMsg ? "آخر تنبيه: " + stamp(alertMsg.ts) : "آخر تنبيه: —";
 
   const win = windowRows(rangeH);
-  const first = win.find(r => isNum(r.s));
-  const dS = deltaText(soil, first ? first.s : null, "٪");
+  const first = win.find(r => isNum(r.s) && !(isNum(r.raw) && r.raw >= 4000));
+  const firstT = win.find(r => isNum(r.t));
+  const firstH = win.find(r => isNum(r.h));
+  const dS = deltaText(soil, first ? first.s : null, "%");
   document.getElementById("kSoilVal").innerHTML = (soil === null ? "—" : soil) + "<small>%</small>";
   const ds = document.getElementById("kSoilDelta"); ds.textContent = dS.txt; ds.className = "delta " + dS.cls;
   document.getElementById("kTempVal").innerHTML = (last && last.t !== null ? Math.round(last.t * 10) / 10 : "—") + "<small>°C</small>";
-  const dT = deltaText(last && last.t, first && first.t, "°");
-  const dt = document.getElementById("kTempDelta"); dt.textContent = dT.txt; dt.className = "delta " + dT.cls;
+  const dt = document.getElementById("kTempDelta");
+  if (!isNum(last && last.t)) { dt.textContent = "مش بيقرا"; dt.className = "delta flat"; }
+  else { const dT = deltaText(last.t, firstT && firstT.t, "°"); dt.textContent = dT.txt; dt.className = "delta " + dT.cls; }
   document.getElementById("kHumVal").innerHTML = (last && last.h !== null ? Math.round(last.h * 10) / 10 : "—") + "<small>%</small>";
-  const dH = deltaText(last && last.h, first && first.h, "٪");
-  const dh = document.getElementById("kHumDelta"); dh.textContent = dH.txt; dh.className = "delta " + dH.cls;
+  const dh = document.getElementById("kHumDelta");
+  if (!isNum(last && last.h)) { dh.textContent = "مش بيقرا"; dh.className = "delta flat"; }
+  else { const dH = deltaText(last.h, firstH && firstH.h, "%"); dh.textContent = dH.txt; dh.className = "delta " + dH.cls; }
 
   const today = new Date().toDateString();
   const count = readings.filter(r => new Date(r.ts).toDateString() === today).length;
@@ -450,11 +456,11 @@ function render(){
   messages.slice(0, 6).forEach(x => evs.push({ ts: x.ts, kind: /عطشان|تنبيه|محتاجة/.test(x.text) ? "alert" : "msg", text: clean(x.text) }));
   for (let i = 1; i < readings.length; i++) {
     const a = readings[i - 1], b = readings[i];
-    if (isNum(a.s) && isNum(b.s) && (b.s - a.s) >= WATER_JUMP) evs.push({ ts: b.ts, kind: "water", text: "التربة طلعت من " + a.s + "٪ لـ " + b.s + "٪" });
+    if (isNum(a.s) && isNum(b.s) && a.s < SOIL_THRESHOLD && b.s >= SOIL_THRESHOLD + 10) evs.push({ ts: b.ts, kind: "water", text: "التربة طلعت من " + a.s + "% لـ " + b.s + "%" });
   }
   evs.sort((x, y) => y.ts - x.ts);
   const box = document.getElementById("events");
-  box.innerHTML = evs.length ? evs.slice(0, 4).map(e => {
+  box.innerHTML = evs.length ? evs.slice(0, 3).map(e => {
     const color = e.kind === "alert" ? "#c9793a" : e.kind === "water" ? "#3b82a8" : "#14915c";
     const title = e.kind === "alert" ? "تنبيه عطش" : e.kind === "water" ? "اتسقت النبتة" : "رسالة من النبتة";
     return '<div class="ev"><span class="d" style="background:' + color + ';color:' + color + '"></span><div><div class="t">' + title +
